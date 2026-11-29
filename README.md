@@ -16,3 +16,6 @@
 
 
 ![Main Window](https://github.com/Gabryelf/Python-Lerning-Course/blob/main/Task-Manager/documents/images/2128790de028143e163292d90275a8bf.jpg)
+
+## Сравнительная документация
+[Инструкция по установке](https://www.geeksforgeeks.org/python/introduction-to-fastapi/)
