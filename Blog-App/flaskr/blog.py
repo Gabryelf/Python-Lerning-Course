@@ -8,17 +8,28 @@ from flaskr.db import get_db
 
 bp = Blueprint('blog', __name__)
 
-
 @bp.route('/')
 def index():
     db = get_db()
+
+    #temp_tags = ['django', 'flask', 'python', 'fastapi']
+
+    #for i in range(temp_tags.__len__()):
+        #db.execute('INSERT INTO tags (title) VALUES (?)', (temp_tags[i],))
+        #db.commit()
+
     posts = db.execute(
         'SELECT p.id, title, body, created, author_id, username'
         ' FROM post p JOIN user u ON p.author_id = u.id'
         ' ORDER BY created DESC'
     ).fetchall()
-    return render_template('blog/index.html', posts=posts)
 
+    tags = db.execute('SELECT * FROM tags').fetchall()
+    format_tags = []
+    for i in tags:
+        format_tags.append(i['title'])
+
+    return render_template('blog/index.html', posts=posts, tags=format_tags)
 
 @bp.route('/create', methods=('GET', 'POST'))
 @login_required
@@ -26,6 +37,9 @@ def create():
     if request.method == 'POST':
         title = request.form['title']
         body = request.form['body']
+        tags_titles = request.form['tags']
+        valid_tags = tags_titles.replace(' ', '').split(',')
+        print(valid_tags)
         error = None
 
         if not title:
@@ -35,16 +49,24 @@ def create():
             flash(error)
         else:
             db = get_db()
-            db.execute(
+            new_post = db.execute(
                 'INSERT INTO post (title, body, author_id)'
                 ' VALUES (?, ?, ?)',
                 (title, body, g.user['id'])
             )
+            post_id  = new_post.lastrowid
             db.commit()
+
+            all_tags = db.execute('SELECT title FROM tags').fetchall()
+
+            for i in valid_tags:
+                for j in all_tags:
+                    if i == j['title']:
+                        db.execute('INSERT INTO post_tags (post_id, tag_id) VALUES (?, ?)',(post_id, j['id'],))
+
             return redirect(url_for('blog.index'))
 
     return render_template('blog/create.html')
-
 
 def get_post(id, check_author=True):
     post = get_db().execute(
@@ -56,11 +78,11 @@ def get_post(id, check_author=True):
 
     if post is None:
         abort(404, f"Post id {id} doesn't exist.")
+
     if check_author and post['author_id'] != g.user['id']:
         abort(403)
 
     return post
-
 
 @bp.route('/<int:id>/update', methods=('GET', 'POST'))
 @login_required
@@ -80,14 +102,14 @@ def update(id):
         else:
             db = get_db()
             db.execute(
-                'UPDATE post SET title = ?, body = ? WHERE id = ?',
+                'UPDATE post SET title = ?, body = ?'
+                ' WHERE id = ?',
                 (title, body, id)
             )
             db.commit()
             return redirect(url_for('blog.index'))
 
     return render_template('blog/update.html', post=post)
-
 
 @bp.route('/<int:id>/delete', methods=('POST',))
 @login_required
